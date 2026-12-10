@@ -12,8 +12,14 @@ récupérés depuis l'API REST GitHub.
 
 ```powershell
 flutter pub get
-flutter run
+flutter run -d chrome --web-port=8080
 ```
+
+Dans Chrome, gardez toujours le même port (8080) : le navigateur range les
+données par adresse, et un autre port donnerait un stockage vide. Dans VS Code,
+la configuration « MyPortfolio (Chrome, port fixe 8080) » de
+`.vscode/launch.json` le fait automatiquement. Sur émulateur ou téléphone,
+`flutter run` suffit.
 
 Au premier lancement, chaque étudiant crée son identifiant et un mot de passe
 personnel (8 caractères minimum, différent de celui du binôme). Tout reste en
