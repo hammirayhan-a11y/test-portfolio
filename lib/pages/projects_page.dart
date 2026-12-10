@@ -31,11 +31,63 @@ class _ProjectsPageState extends State<ProjectsPage> {
   bool _isLoading = true;
   String? _errorMessage;
 
+  static const _sortOptions = [
+    'Plus récents',
+    'Plus anciens',
+    'Titre (A → Z)',
+    'Statut',
+  ];
+
+  final _searchController = TextEditingController();
+  String _search = '';
+  String _sortBy = _sortOptions.first;
+
+  /// Projets affichés : filtre par statut, recherche (titre, catégorie,
+  /// technologies), puis tri choisi.
   List<PersonalProject> get _filteredProjects {
-    if (_selectedFilter == 'Tous') return _projects;
-    return _projects
-        .where((project) => project.status == _selectedFilter)
-        .toList(growable: false);
+    final query = _search.trim().toLowerCase();
+    final result = _projects.where((project) {
+      if (_selectedFilter != 'Tous' && project.status != _selectedFilter) {
+        return false;
+      }
+      if (query.isEmpty) return true;
+      final searchable = [
+        project.title,
+        project.category,
+        project.mainLanguage ?? '',
+        ...project.technologies,
+      ].join(' ').toLowerCase();
+      return searchable.contains(query);
+    }).toList();
+
+    final oldest = DateTime(1970);
+    switch (_sortBy) {
+      case 'Plus anciens':
+        result.sort(
+          (a, b) => (a.startDate ?? oldest).compareTo(b.startDate ?? oldest),
+        );
+      case 'Titre (A → Z)':
+        result.sort(
+          (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
+        );
+      case 'Statut':
+        result.sort(
+          (a, b) => _statusFilters
+              .indexOf(a.status)
+              .compareTo(_statusFilters.indexOf(b.status)),
+        );
+      default:
+        result.sort(
+          (a, b) => (b.startDate ?? oldest).compareTo(a.startDate ?? oldest),
+        );
+    }
+    return result;
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   @override
@@ -314,6 +366,8 @@ class _ProjectsPageState extends State<ProjectsPage> {
                 ),
                 if (_projects.isNotEmpty) ...[
                   const SizedBox(height: 16),
+                  _buildSearchAndSort(accent),
+                  const SizedBox(height: 12),
                   _buildFilters(accent),
                 ],
                 const SizedBox(height: 18),
@@ -335,11 +389,15 @@ class _ProjectsPageState extends State<ProjectsPage> {
                 else if (visibleProjects.isEmpty)
                   _MessageState(
                     icon: Icons.filter_list_off_rounded,
-                    title: 'Aucun projet « $_selectedFilter »',
-                    message: 'Modifiez le filtre pour afficher les autres réalisations.',
+                    title: 'Aucun projet trouvé',
+                    message: 'Modifiez la recherche ou le filtre pour afficher les autres réalisations.',
                     accent: accent,
                     actionLabel: 'Tout afficher',
-                    onAction: () => setState(() => _selectedFilter = 'Tous'),
+                    onAction: () => setState(() {
+                      _selectedFilter = 'Tous';
+                      _search = '';
+                      _searchController.clear();
+                    }),
                   ),
               ],
             ),
@@ -375,6 +433,47 @@ class _ProjectsPageState extends State<ProjectsPage> {
       child: child,
     ),
   );
+
+  Widget _buildSearchAndSort(Color accent) {
+    return Row(
+      children: [
+        Expanded(
+          child: TextField(
+            key: const ValueKey('projects-search-field'),
+            controller: _searchController,
+            onChanged: (value) => setState(() => _search = value),
+            decoration: InputDecoration(
+              hintText: 'Rechercher (titre, techno…)',
+              prefixIcon: const Icon(Icons.search_rounded),
+              suffixIcon: _search.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Effacer',
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: () => setState(() {
+                        _search = '';
+                        _searchController.clear();
+                      }),
+                    ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        DropdownButton<String>(
+          key: const ValueKey('projects-sort'),
+          value: _sortBy,
+          icon: Icon(Icons.sort_rounded, color: accent),
+          underline: const SizedBox.shrink(),
+          items: _sortOptions
+              .map((o) => DropdownMenuItem(value: o, child: Text(o)))
+              .toList(),
+          onChanged: (value) {
+            if (value != null) setState(() => _sortBy = value);
+          },
+        ),
+      ],
+    );
+  }
 
   Widget _buildFilters(Color accent) {
     return SingleChildScrollView(

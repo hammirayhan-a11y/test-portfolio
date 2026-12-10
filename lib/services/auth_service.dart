@@ -34,6 +34,29 @@ class AuthService {
 
   String _accountKey(String studentId) => '$_accountKeyPrefix$studentId';
 
+  /// Mots de passe de départ des deux comptes (à changer ensuite dans
+  /// « Mot de passe »). L'identifiant de connexion est l'id de l'étudiant.
+  static const Map<String, String> defaultPasswords = {
+    'rayhan': '123456789',
+    'rayen': '987654321',
+  };
+
+  /// Crée les comptes qui n'existent pas encore, avec les mots de passe de
+  /// départ. Appelée au lancement : l'application s'ouvre ainsi directement
+  /// sur la page de connexion, sans page de création de compte.
+  Future<void> ensureDefaultAccounts() async {
+    for (final profile in StudentData.profiles) {
+      if (await _readAccount(profile.studentId) != null) continue;
+      final password = defaultPasswords[profile.studentId];
+      if (password == null) continue;
+      await createAccount(
+        studentId: profile.studentId,
+        username: profile.studentId,
+        password: password,
+      );
+    }
+  }
+
   Future<List<String>> configuredStudentIds() async {
     final accounts = await _readAllAccounts();
     return accounts.map((account) => account.studentId).toList(growable: false);

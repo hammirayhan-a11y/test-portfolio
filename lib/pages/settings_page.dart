@@ -17,6 +17,7 @@ class SettingsPage extends StatefulWidget {
     this.onEditProfile,
     this.onChangePassword,
     this.onLogout,
+    this.onResetData,
     super.key,
   });
 
@@ -26,6 +27,9 @@ class SettingsPage extends StatefulWidget {
   final VoidCallback? onEditProfile;
   final VoidCallback? onChangePassword;
   final VoidCallback? onLogout;
+
+  /// Réinitialise le profil et les projets de l'étudiant connecté.
+  final VoidCallback? onResetData;
 
   @override
   State<SettingsPage> createState() => _SettingsPageState();
@@ -98,6 +102,16 @@ class _SettingsPageState extends State<SettingsPage> {
                       color: accent,
                       title: 'Changer mon mot de passe',
                       onTap: _popThen(widget.onChangePassword!),
+                    ),
+                  if (widget.onResetData != null)
+                    _SettingsTile(
+                      tileKey: const ValueKey('settings-reset-data'),
+                      icon: Icons.restart_alt_rounded,
+                      color: Theme.of(context).colorScheme.error,
+                      title: 'Réinitialiser mes données',
+                      subtitle:
+                          'Remet mon profil et mes projets comme au départ.',
+                      onTap: _popThen(widget.onResetData!),
                     ),
                   if (widget.onLogout != null)
                     _SettingsTile(

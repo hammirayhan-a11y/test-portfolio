@@ -39,6 +39,7 @@ class LocalStorageService {
       }
       final parsed = StudentProfile.fromJson(
         Map<String, dynamic>.from(decoded),
+        fallback: fallback,
       );
       if (parsed.studentId != studentId) {
         throw LocalStorageException(
@@ -154,10 +155,28 @@ class LocalStorageService {
     return true;
   }
 
+  /// Efface le profil et les projets enregistrés de [studentId] : son
+  /// portfolio revient aux données de départ. L'autre étudiant n'est pas touché.
+  Future<void> resetStudentData(String studentId) async {
+    try {
+      await _preferences.remove(_profileKey(studentId));
+      await _preferences.remove(_projectsKey(studentId));
+    } catch (error) {
+      throw LocalStorageException(
+        'Impossible de réinitialiser les données.',
+        error,
+      );
+    }
+  }
+
   Future<List<PersonalProject>> _loadStudentProjects(String studentId) async {
     try {
       final jsonString = await _preferences.getString(_projectsKey(studentId));
-      if (jsonString == null || jsonString.isEmpty) {
+      if (jsonString == null) {
+        // Rien d'enregistré pour l'instant : on affiche les projets du CV.
+        return List.of(StudentData.defaultProjectsFor(studentId));
+      }
+      if (jsonString.isEmpty) {
         return [];
       }
       return _decodeProjects(jsonString)

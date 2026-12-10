@@ -13,7 +13,12 @@ void main() {
 
   setUp(() {
     SharedPreferencesAsyncPlatform.instance =
-        InMemorySharedPreferencesAsync.empty();
+        // Clés de projets déjà présentes (vides) : ces tests partent d'un
+        // portfolio sans les projets de départ tirés des CV.
+        InMemorySharedPreferencesAsync.withData({
+          'personal_projects_rayhan': '[]',
+          'personal_projects_rayen': '[]',
+        });
     storage = const LocalStorageService();
   });
 

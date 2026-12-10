@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../models/github_repository.dart';
 import '../models/student_profile.dart';
 import '../services/auth_service.dart';
+import '../services/github_service.dart';
 import '../services/local_storage_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_drawer.dart';
 import '../widgets/creative_studio_brand.dart';
+import '../widgets/portfolio_sections.dart';
 import '../widgets/student_avatar.dart';
 import '../widgets/theme_mode_button.dart';
 import 'github_repositories_page.dart';
@@ -59,6 +62,21 @@ class _PortfolioPageState extends State<PortfolioPage>
   bool get _isOwner => widget.onLogout != null;
   int _projectsCount = 0;
 
+  /// Dépôts GitHub pour le résumé (FutureBuilder), chargés une seule fois.
+  Future<List<GithubRepository>>? _githubRepos;
+
+  void _loadGithubSummary() {
+    final username = _profile.githubUsername?.trim() ?? '';
+    if (username.isEmpty) {
+      _githubRepos = null;
+      return;
+    }
+    final service = GithubService();
+    _githubRepos = service
+        .getRepositories(username)
+        .whenComplete(service.close);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -68,6 +86,7 @@ class _PortfolioPageState extends State<PortfolioPage>
       duration: const Duration(milliseconds: 850),
     )..forward();
     _loadProjectsCount();
+    _loadGithubSummary();
   }
 
   @override
@@ -75,8 +94,11 @@ class _PortfolioPageState extends State<PortfolioPage>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.profile.studentId != widget.profile.studentId ||
         oldWidget.profile != widget.profile) {
+      final githubChanged =
+          oldWidget.profile.githubUsername != widget.profile.githubUsername;
       _profile = widget.profile;
       _loadProjectsCount();
+      if (githubChanged) _loadGithubSummary();
     }
   }
 
@@ -128,7 +150,11 @@ class _PortfolioPageState extends State<PortfolioPage>
     try {
       await _storage.saveProfile(updated);
       if (!mounted) return;
-      setState(() => _profile = updated);
+      final githubChanged = updated.githubUsername != _profile.githubUsername;
+      setState(() {
+        _profile = updated;
+        if (githubChanged) _loadGithubSummary();
+      });
       widget.onProfileUpdated?.call(updated);
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
@@ -338,9 +364,66 @@ class _PortfolioPageState extends State<PortfolioPage>
           onEditProfile: _openEditProfile,
           onChangePassword: _openChangePasswordDialog,
           onLogout: widget.onLogout,
+          onResetData: _isOwner ? _confirmAndResetData : null,
         ),
       ),
     );
+  }
+
+  /// Après confirmation, efface les données enregistrées de l'étudiant
+  /// connecté : son profil et ses projets reviennent aux données de départ.
+  Future<void> _confirmAndResetData() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        icon: const Icon(Icons.restart_alt_rounded),
+        title: const Text('Réinitialiser mes données ?'),
+        content: const Text(
+          'Votre profil et vos projets reviendront aux informations de '
+          'départ. Les modifications et les projets ajoutés seront perdus. '
+          'Le portfolio de l’autre étudiant n’est pas touché.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            key: const ValueKey('confirm-reset-data'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+            ),
+            child: const Text('Réinitialiser'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await _storage.resetStudentData(_profile.studentId);
+      final restored = await _storage.getProfile(_profile.studentId);
+      if (!mounted || restored == null) return;
+      setState(() {
+        _profile = restored;
+        _loadGithubSummary();
+      });
+      widget.onProfileUpdated?.call(restored);
+      await _loadProjectsCount();
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Données réinitialisées.')),
+        );
+    } catch (error) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text('Réinitialisation impossible : $error')),
+        );
+    }
   }
 
   void _openGithub() {
@@ -401,7 +484,22 @@ class _PortfolioPageState extends State<PortfolioPage>
           value: '@${_profile.githubUsername!.trim()}',
           icon: Icons.code_rounded,
         ),
+      if (_hasText(_profile.linkedinUrl))
+        _ProfileDetail(
+          label: 'LinkedIn',
+          value: _profile.linkedinUrl!.trim(),
+          icon: Icons.business_center_rounded,
+        ),
     ];
+    final timeline = [..._profile.experiences, ..._profile.education];
+    final extras = <String, List<String>>{
+      'Langues': _profile.languages,
+      'Certifications': _profile.certifications,
+      'Clubs et hackathons': _profile.activities,
+      'Qualités': _profile.softSkills,
+      'Centres d’intérêt': _profile.interests,
+    };
+    final hasExtras = extras.values.any((items) => items.isNotEmpty);
 
     return Scaffold(
       key: _scaffoldKey,
@@ -514,6 +612,71 @@ class _PortfolioPageState extends State<PortfolioPage>
                               _SkillsSection(
                                 groupedSkills: skills,
                                 accent: accent,
+                              ),
+                            ),
+                          ],
+                          if (_profile.skillLevels.isNotEmpty) ...[
+                            const SizedBox(height: 26),
+                            _ContentSection(
+                              title: 'Compétences phares',
+                              subtitle: 'Mon niveau sur les technologies clés',
+                              icon: Icons.bar_chart_rounded,
+                              accent: accent,
+                              child: _Panel(
+                                accent: accent,
+                                child: SkillLevelsList(
+                                  levels: _profile.skillLevels,
+                                  accent: accent,
+                                ),
+                              ),
+                            ),
+                          ],
+                          if (timeline.isNotEmpty) ...[
+                            const SizedBox(height: 26),
+                            _ContentSection(
+                              title: 'Expériences et formation',
+                              subtitle: 'Stages, diplômes et parcours',
+                              icon: Icons.timeline_rounded,
+                              accent: accent,
+                              child: _Panel(
+                                accent: accent,
+                                child: TimelineList(
+                                  entries: timeline,
+                                  accent: accent,
+                                ),
+                              ),
+                            ),
+                          ],
+                          if (hasExtras) ...[
+                            const SizedBox(height: 26),
+                            _ContentSection(
+                              title: 'Au-delà du code',
+                              subtitle: 'Langues, certifications, activités et passions',
+                              icon: Icons.emoji_events_outlined,
+                              accent: accent,
+                              child: _Panel(
+                                accent: accent,
+                                child: ChipGroups(
+                                  groups: extras,
+                                  accent: accent,
+                                ),
+                              ),
+                            ),
+                          ],
+                          if (_githubRepos != null) ...[
+                            const SizedBox(height: 26),
+                            _ContentSection(
+                              title: 'Activité GitHub',
+                              subtitle: 'Résumé calculé avec l’API REST GitHub',
+                              icon: Icons.code_rounded,
+                              accent: accent,
+                              child: _Panel(
+                                accent: accent,
+                                child: GithubSummary(
+                                  repositories: _githubRepos!,
+                                  accent: accent,
+                                  onOpen: _openGithub,
+                                ),
                               ),
                             ),
                           ],
@@ -979,12 +1142,43 @@ class _IdentityDetails extends StatelessWidget {
             letterSpacing: -0.6,
           ),
         ),
+        if (_hasText(profile.headline)) ...[
+          const SizedBox(height: 8),
+          Text(
+            profile.headline!.trim(),
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              color: accent,
+              fontWeight: FontWeight.w700,
+              height: 1.4,
+            ),
+          ),
+        ],
         if (_hasText(profile.studyProgram)) ...[
           const SizedBox(height: 8),
           Text(
             profile.studyProgram!.trim(),
             style: Theme.of(context).textTheme.bodyMedium
                 ?.copyWith(color: context.palette.textSecondary, height: 1.45),
+          ),
+        ],
+        if (_hasText(profile.objective)) ...[
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.flag_rounded, size: 18, color: context.palette.gold),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  profile.objective!.trim(),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: context.palette.textPrimary,
+                    fontWeight: FontWeight.w600,
+                    height: 1.45,
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ],

@@ -4,7 +4,6 @@ import '../data/student_data.dart';
 import '../models/student_profile.dart';
 import '../services/auth_service.dart';
 import '../services/local_storage_service.dart';
-import 'account_setup_page.dart';
 import 'login_page.dart';
 import 'portfolio_page.dart';
 
@@ -28,7 +27,6 @@ class AuthGate extends StatefulWidget {
 
 class _AuthGateState extends State<AuthGate> {
   bool _loading = true;
-  bool _setupComplete = false;
   String? _studentId;
   String _preferredLoginStudentId = StudentProfile.rayhanId;
   StudentProfile? _activeProfile;
@@ -40,12 +38,13 @@ class _AuthGateState extends State<AuthGate> {
   }
 
   Future<void> _restore() async {
-    final complete = await widget.authService.isSetupComplete;
-    final session = complete ? await widget.authService.restoreSession() : null;
+    // Les deux comptes sont créés automatiquement au premier lancement :
+    // plus besoin de page de création de compte.
+    await widget.authService.ensureDefaultAccounts();
+    final session = await widget.authService.restoreSession();
     final profile = session != null ? await _loadProfileFor(session) : null;
     if (!mounted) return;
     setState(() {
-      _setupComplete = complete;
       _studentId = profile != null ? session : null;
       _activeProfile = profile;
       _loading = false;
@@ -60,8 +59,6 @@ class _AuthGateState extends State<AuthGate> {
       return StudentData.defaultProfileFor(studentId);
     }
   }
-
-  void _onSetupComplete() => setState(() => _setupComplete = true);
 
   Future<void> _onLogin(String studentId) async {
     final profile = await _loadProfileFor(studentId);
@@ -93,14 +90,6 @@ class _AuthGateState extends State<AuthGate> {
   Widget build(BuildContext context) {
     if (_loading) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    }
-    if (!_setupComplete) {
-      return AccountSetupPage(
-        authService: widget.authService,
-        isDark: widget.isDark,
-        onToggleTheme: _toggleTheme,
-        onComplete: _onSetupComplete,
-      );
     }
     if (_studentId == null || _activeProfile == null) {
       return LoginPage(

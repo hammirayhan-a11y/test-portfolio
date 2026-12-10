@@ -17,28 +17,28 @@ void main() {
 
   setUp(() {
     SharedPreferencesAsyncPlatform.instance =
-        InMemorySharedPreferencesAsync.empty();
+        // Clés de projets déjà présentes (vides) : ces tests partent d'un
+        // portfolio sans les projets de départ tirés des CV.
+        InMemorySharedPreferencesAsync.withData({
+          'personal_projects_rayhan': '[]',
+          'personal_projects_rayen': '[]',
+        });
   });
 
   testWidgets(
-    'premier lancement configure deux comptes indépendants avec mots de passe distincts',
+    'premier lancement ouvre directement la connexion avec les deux comptes prêts',
     (tester) async {
       await tester.pumpWidget(
         const MyApp(authService: AuthService(iterations: 100)),
       );
       await tester.pumpAndSettle();
 
-      expect(
-        find.byKey(const ValueKey('setup-rayhan_username')),
-        findsOneWidget,
-      );
+      // Plus de page de création : la connexion s'affiche directement.
+      expect(find.byKey(const ValueKey('login-button')), findsOneWidget);
       expect(
         Theme.of(tester.element(find.byType(Scaffold).first)).brightness,
         Brightness.light,
       );
-      expect(find.text('Rayhan Hammi'), findsOneWidget);
-      expect(find.text('Rayen Chabbouh'), findsOneWidget);
-
       await tester.tap(find.byKey(const ValueKey('theme-mode-button')));
       await tester.pumpAndSettle();
       expect(
@@ -48,43 +48,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('theme-mode-button')));
       await tester.pumpAndSettle();
 
-      // Vérifie que deux mots de passe identiques sont refusés
-      for (final id in ['rayhan', 'rayen']) {
-        await tester.enterText(
-          find.byKey(ValueKey('setup-${id}_username')),
-          '${id}_login',
-        );
-        await tester.enterText(
-          find.byKey(ValueKey('setup-${id}_password')),
-          rayhanPass,
-        );
-        await tester.enterText(
-          find.byKey(ValueKey('setup-${id}_confirm')),
-          rayhanPass,
-        );
-      }
-      final createAccounts = find.byKey(
-        const ValueKey('create-accounts-button'),
-      );
-      await tester.ensureVisible(createAccounts);
-      await tester.tap(createAccounts);
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('auth-error')), findsOneWidget);
-
-      // Corrige le mot de passe de Rayen pour qu'il soit distinct
-      await tester.enterText(
-        find.byKey(const ValueKey('setup-rayen_password')),
-        rayenPass,
-      );
-      await tester.enterText(
-        find.byKey(const ValueKey('setup-rayen_confirm')),
-        rayenPass,
-      );
-      await tester.ensureVisible(createAccounts);
-      await tester.tap(createAccounts);
-      await tester.pumpAndSettle();
-
-      // Arrive sur LoginPage avec sélection par avatar
+      // Sélection de l'étudiant par avatar
       expect(find.byKey(const ValueKey('login-select-rayhan')), findsOneWidget);
       expect(find.byKey(const ValueKey('login-select-rayen')), findsOneWidget);
 
@@ -129,7 +93,7 @@ void main() {
       // Refuse le mot de passe de Rayhan quand Rayen est sélectionné
       await tester.enterText(
         find.byKey(const ValueKey('login-password-field')),
-        rayhanPass,
+        AuthService.defaultPasswords['rayhan']!,
       );
       await tester.tap(find.byKey(const ValueKey('login-button')));
       await tester.pumpAndSettle();
@@ -138,7 +102,7 @@ void main() {
       // Connexion réussie avec le mot de passe de Rayen
       await tester.enterText(
         find.byKey(const ValueKey('login-password-field')),
-        rayenPass,
+        AuthService.defaultPasswords['rayen']!,
       );
       await tester.tap(find.byKey(const ValueKey('login-button')));
       await tester.pumpAndSettle();
@@ -234,7 +198,11 @@ void main() {
 
     // Vérifie la vue détaillée du projet
     final detailsBtn = find.widgetWithText(TextButton, 'Détails');
-    await tester.ensureVisible(detailsBtn);
+    await Scrollable.ensureVisible(
+      tester.element(detailsBtn),
+      alignment: 0.5,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(detailsBtn);
     await tester.pumpAndSettle();
     expect(find.text('Présentation détaillée'), findsOneWidget);
@@ -242,7 +210,8 @@ void main() {
     await tester.pumpAndSettle();
 
     final editBtn = find.widgetWithText(TextButton, 'Modifier');
-    await tester.ensureVisible(editBtn);
+    await Scrollable.ensureVisible(tester.element(editBtn), alignment: 0.5);
+    await tester.pumpAndSettle();
     await tester.tap(editBtn);
     await tester.pumpAndSettle();
     await tester.enterText(

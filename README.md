@@ -21,9 +21,11 @@ la configuration « MyPortfolio (Chrome, port fixe 8080) » de
 `.vscode/launch.json` le fait automatiquement. Sur émulateur ou téléphone,
 `flutter run` suffit.
 
-Au premier lancement, chaque étudiant crée son identifiant et un mot de passe
-personnel (8 caractères minimum, différent de celui du binôme). Tout reste en
-local : il n'y a pas de serveur.
+L'application s'ouvre directement sur la connexion : les comptes `rayhan` et
+`rayen` sont créés automatiquement au premier lancement, avec les mots de passe
+de départ définis dans `AuthService.defaultPasswords`. Chacun peut ensuite
+changer le sien (bouton « Mot de passe »). Tout reste en local : il n'y a pas
+de serveur.
 
 ## Fonctionnalités et barème
 
@@ -31,10 +33,10 @@ local : il n'y a pas de serveur.
 | --- | --- |
 | Interface, deux portfolios | `HomePage` (page Binôme) : cartes des deux étudiants ; un tap ouvre le portfolio en lecture seule |
 | Navigation | `Navigator.push` / `pop` + `MaterialPageRoute`, `Drawer` (`AppDrawer`), retour de l'AppBar |
-| Informations du portfolio | `PortfolioPage` : identité, parcours académique, compétences groupées par catégorie, coordonnées |
-| Ajout / modification / suppression | Projets : `ProjectsPage` + `ProjectFormPage` ; profil et compétences : `ProfileEditPage` |
-| Persistance | `LocalStorageService` et `SettingsService` : `SharedPreferencesAsync` + `jsonEncode` / `toJson` / `fromJson` |
-| API REST | `GithubService` (package `http`) + `FutureBuilder` dans `GithubRepositoriesPage` : chargement, erreur, réessayer |
+| Informations du portfolio | `PortfolioPage` : identité, titre et objectif, parcours académique, compétences groupées et compétences phares (barres de niveau), expériences et formation (frise), langues, certifications, activités, qualités, centres d'intérêt, coordonnées et LinkedIn |
+| Ajout / modification / suppression | Projets : `ProjectsPage` (recherche, filtre par statut, tri) + `ProjectFormPage` ; profil, compétences, expériences et formation (`showModalBottomSheet`) : `ProfileEditPage` |
+| Persistance | `LocalStorageService` et `SettingsService` : `SharedPreferencesAsync` + `jsonEncode` / `toJson` / `fromJson` ; profil et projets de départ tirés des CV (`StudentData`) ; « Réinitialiser mes données » dans les Paramètres |
+| API REST | `GithubService` (package `http`) + `FutureBuilder` dans `GithubRepositoriesPage` : chargement, erreur, réessayer ; résumé GitHub (dépôts, étoiles, langage principal) sur le portfolio |
 | Paramètres | `SettingsPage` : thème clair/sombre conservé par `MyApp` (callbacks, comme l'Atelier 9) |
 
 ## Structure du code
