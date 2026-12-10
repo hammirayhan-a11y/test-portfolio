@@ -1124,7 +1124,7 @@ class _IdentityDetails extends StatelessWidget {
             border: Border.all(color: accent.withValues(alpha: 0.28)),
           ),
           child: Text(
-            'ÉTUDIANT • ${profile.studentId.toUpperCase()}',
+            '${profile.studentId == 'rayhan' ? 'ÉTUDIANTE' : 'ÉTUDIANT'} • ${profile.studentId.toUpperCase()}',
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
               color: accent,
               fontWeight: FontWeight.w800,

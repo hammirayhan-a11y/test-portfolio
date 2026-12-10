@@ -59,7 +59,22 @@ abstract final class StudentData {
       'Outil : Visual Studio',
       'Technologie : Docker',
     ],
-    languages: ['Arabe', 'Français', 'Anglais', 'Espagnol (notions)'],
+    languages: [
+      'Arabe – excellent',
+      'Français – excellent',
+      'Anglais – excellent',
+      'Espagnol – notions',
+    ],
+    certifications: [
+      'Certificat de participation – Théâtre, IIT Sfax (avril 2025)',
+    ],
+    activities: ['Membre du club IEEE – IIT Sfax'],
+    softSkills: [
+      'Enthousiaste',
+      'Optimiste',
+      'Sérieuse',
+      'Aime le travail en groupe',
+    ],
     education: [
       _licence,
       ProfileEntry(
@@ -133,7 +148,20 @@ abstract final class StudentData {
       'Domaine : Hadoop',
       'Domaine : Cloud et virtualisation',
     ],
-    languages: ['Arabe', 'Français', 'Anglais'],
+    languages: [
+      'Arabe – excellent',
+      'Français – excellent',
+      'Anglais – excellent',
+    ],
+    certifications: [
+      'Certificat de participation – Théâtre, IIT Sfax (avril 2025)',
+    ],
+    softSkills: [
+      'Sérieux',
+      'Leader',
+      'Travaille bien sous le stress',
+      'Généreux',
+    ],
     education: [
       _licence,
       ProfileEntry(
